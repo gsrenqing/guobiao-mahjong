@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-android34.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>GuoBiaoMahjong.Android</RootNamespace>
+    <AssemblyName>GuoBiaoMahjong.Android</AssemblyName>
+    <ApplicationId>com.sanya.guobiaomahjong</ApplicationId>
+    <ApplicationTitle>三亚国标麻将</ApplicationTitle>
+    <ApplicationDisplayVersion>2.6.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <SupportedOSPlatformVersion>21</SupportedOSPlatformVersion>
+    <AndroidManifest>AndroidManifest.xml</AndroidManifest>
+    <DefineConstants>$(DefineConstants);ANDROID</DefineConstants>
+    <!-- 手机 + 电视通用：支持 arm64/arm/x64 设备 -->
+    <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- 低配电视/盒子减少运行时 JIT，启动与对局更流畅；APK 体积会相应增大 -->
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+  </PropertyGroup>
+
+  <!-- 复用桌面版核心游戏逻辑（纯 C#，无 UI 依赖；UI 文件不链接） -->
+  <ItemGroup>
+    <Compile Include="..\..\PC源码\Core.cs" Link="Core.cs" />
+    <Compile Include="..\..\PC源码\Fans.cs" Link="Fans.cs" />
+    <Compile Include="..\..\PC源码\RulesInfo.cs" Link="RulesInfo.cs" />
+    <Compile Include="..\..\PC源码\Game.cs" Link="Game.cs" />
+    <Compile Include="..\..\PC源码\GameFlow.cs" Link="GameFlow.cs" />
+    <Compile Include="..\..\PC源码\GameRules.cs" Link="GameRules.cs" />
+    <Compile Include="..\..\PC源码\GameSave.cs" Link="GameSave.cs" />
+  </ItemGroup>
+
+</Project>

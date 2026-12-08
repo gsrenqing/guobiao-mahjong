@@ -1,0 +1,42 @@
+# ---- 编译与临时产物 ----
+*.log
+*.tmp
+*.bak
+*.user
+*.suo
+*.pdb
+*.cache
+[Dd]ebug/
+[Rr]elease/
+obj/
+bin/
+
+# ---- 系统与编辑器 ----
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vs/
+.idea/
+*.swp
+
+# ---- 测试/调试临时目录 ----
+_test/
+debug_src/
+probe_*.exe
+smoke_*.exe
+test_console.exe
+versionres.exe
+version.res
+
+# ---- 内部验收/审阅截图 ----
+验证截图/
+审阅截图/
+*验收截图*
+
+# ---- 内部说明/审阅文档 ----
+*升级说明*
+*变更说明*
+*更新说明*
+*使用说明*
+*审阅报告*
+编译说明.txt
