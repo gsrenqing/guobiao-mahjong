@@ -266,6 +266,16 @@ namespace GuoBiaoMahjong
         {
             if (LastResult != null && CurPhase == Phase.HandOver)
             {
+                // v2.6b：离场/换人/打穿字幕未落盘，读档时按 Kicked 标记直接补做后续状态
+                if (!Kicked[0])
+                {
+                    ClearPending = GameCleared;
+                    if (!ClearPending)
+                    {
+                        for (int i = 1; i < 4; i++)
+                            if (Kicked[i] && !P[i].Human) ReplaceNpc(i);
+                    }
+                }
                 Notify();
                 if (HandOver != null) HandOver(LastResult);
                 return;

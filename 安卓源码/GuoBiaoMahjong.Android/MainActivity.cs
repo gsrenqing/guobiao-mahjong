@@ -279,12 +279,10 @@ namespace GuoBiaoMahjong.Android
         void EndBanners()
         {
             petals.Clear();
-            bool playerKick = false, npcKick = false;
-            foreach (Game.Announce a in bannerList)
-            {
-                if (a.Celebrate) continue;
-                if (a.Seat == 0) playerKick = true; else npcKick = true;
-            }
+            bool playerKick = game.Kicked[0];
+            bool npcKick = game.ClearPending;
+            for (int i = 1; i < 4; i++)
+                if (game.Kicked[i] && !game.P[i].Human) npcKick = true;
             if (playerKick)
             {
                 Game.DeleteSave();

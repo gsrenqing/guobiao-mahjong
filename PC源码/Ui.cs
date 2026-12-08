@@ -363,6 +363,8 @@ namespace GuoBiaoMahjong
         void ShowResult(HandResult r)
         {
             if (inMenu || game == null) return;
+            // v2.6b：读档补做的打穿通关，直接进入通关流程
+            if (game.ClearPending) { game.ClearPending = false; ShowClear(); return; }
             // ⑦ 本局有庆祝/踢出字幕：先依次播放，播完再出结算面板
             if (game.Banners.Count > 0)
             {
@@ -395,11 +397,11 @@ namespace GuoBiaoMahjong
         {
             bannerIdx = -1;
             petals = new Petal[0];
-            bool kickedNpc = false;
+            bool kickedNpc = game.ClearPending;
             Game.Announce playerKick = null;
-            foreach (Game.Announce a in bannerList)
-                if (!a.Celebrate && a.Seat == 0) playerKick = a;
-                else if (!a.Celebrate) kickedNpc = true;
+            if (game.Kicked[0]) playerKick = new Game.Announce();
+            else for (int i = 1; i < 4; i++)
+                if (game.Kicked[i] && !game.P[i].Human) kickedNpc = true;
             bannerList.Clear();
             if (playerKick != null)
             {
