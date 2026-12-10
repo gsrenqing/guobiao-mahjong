@@ -826,7 +826,9 @@ namespace GuoBiaoMahjong
             Sound.StopVoice();
             Sound.Sfx("click");
             lastAction = DateTime.Now;
-            game.DoDiscard(0, game.P[0].Hand[handFocus]);
+            int tile = game.P[0].Hand[handFocus];
+            handFocus = -1;   // 出牌后清空焦点，下轮重新落摸到的牌/最右
+            game.DoDiscard(0, tile);
         }
 
         // v2.7：统一按键路由（方向键移动自绘焦点，回车/空格触发当前项）
