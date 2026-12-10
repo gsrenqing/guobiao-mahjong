@@ -7,8 +7,8 @@
     <AssemblyName>GuoBiaoMahjong.Android</AssemblyName>
     <ApplicationId>com.sanya.guobiaomahjong</ApplicationId>
     <ApplicationTitle>三亚国标麻将</ApplicationTitle>
-    <ApplicationDisplayVersion>2.6.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>2.7.0</ApplicationDisplayVersion>
+    <ApplicationVersion>270</ApplicationVersion>
     <SupportedOSPlatformVersion>21</SupportedOSPlatformVersion>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <DefineConstants>$(DefineConstants);ANDROID</DefineConstants>
@@ -30,6 +30,8 @@
     <Compile Include="..\..\PC源码\GameFlow.cs" Link="GameFlow.cs" />
     <Compile Include="..\..\PC源码\GameRules.cs" Link="GameRules.cs" />
     <Compile Include="..\..\PC源码\GameSave.cs" Link="GameSave.cs" />
+    <Compile Include="..\..\PC源码\AppVersion.cs" Link="AppVersion.cs" />
+    <Compile Include="..\..\PC源码\UpdateCore.cs" Link="UpdateCore.cs" />
   </ItemGroup>
 
 </Project>

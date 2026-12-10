@@ -44,6 +44,57 @@ namespace GuoBiaoMahjong
         }
 #endif
 
+        // v2.7：偏好文件（与对局存档分离）：存放「忽略此版本」等全局设置，新开游戏/删档不清空
+#if ANDROID
+        static string PrefsPath() { return Path.Combine(GuoBiaoMahjong.Android.AndroidPaths.SaveDir, "三亚国标麻将.偏好"); }
+#else
+        static string PrefsPath()
+        {
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            try { if (Directory.Exists(dir)) return Path.Combine(dir, "三亚国标麻将.偏好"); } catch { }
+            return Path.Combine(Application.LocalUserAppDataPath, "三亚国标麻将.偏好");
+        }
+#endif
+
+        /// <summary>读取被用户勾选「忽略此版本」的版本号；无记录返回 0。</summary>
+        public static int LoadIgnoredVersion()
+        {
+            try
+            {
+                if (!File.Exists(PrefsPath())) return 0;
+                foreach (string line in File.ReadAllLines(PrefsPath()))
+                {
+                    int eq = line.IndexOf('=');
+                    if (eq > 0 && line.Substring(0, eq).Trim() == "IGNOREVER")
+                    {
+                        int v;
+                        if (int.TryParse(line.Substring(eq + 1).Trim(), out v)) return v;
+                    }
+                }
+            }
+            catch { }
+            return 0;
+        }
+
+        /// <summary>记录被忽略的版本号；传入 0 表示清除忽略记录。</summary>
+        public static void SaveIgnoredVersion(int code)
+        {
+            try
+            {
+                var lines = new List<string>();
+                if (File.Exists(PrefsPath()))
+                    foreach (string line in File.ReadAllLines(PrefsPath()))
+                    {
+                        int eq = line.IndexOf('=');
+                        if (eq > 0 && line.Substring(0, eq).Trim() == "IGNOREVER") continue;
+                        lines.Add(line);
+                    }
+                lines.Add("IGNOREVER=" + code);
+                File.WriteAllLines(PrefsPath(), lines, Encoding.UTF8);
+            }
+            catch { }
+        }
+
         /// <summary>把历史高分榜落盘到独立文件（与对局存档分离，删档不清空）。</summary>
         void SaveHighScores()
         {

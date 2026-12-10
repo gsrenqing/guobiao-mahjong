@@ -135,6 +135,16 @@ namespace GuoBiaoMahjong
             }
 
             DrawPlayerHand(g, t, cx, cy);
+            // v2.7：键盘焦点手牌高亮框（仅玩家轮到出牌时）
+            if (handFocus >= 0 && game.WaitDiscard && game.Turn == 0 && handFocus < handRects.Count)
+            {
+                Rectangle hr = handRects[handFocus];
+                if (hr.Width > 2)
+                {
+                    using (Pen pen = new Pen(Color.FromArgb(255, 224, 120), 3))
+                        g.DrawRectangle(pen, hr.X - 2, hr.Y - 2, hr.Width + 4, hr.Height + 4);
+                }
+            }
             DrawSideBar(g, t);
             DrawBannerLayer(g);
             if (clearStage >= 0) DrawClearLayer(g);

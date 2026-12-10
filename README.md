@@ -2,7 +2,7 @@
 
 四人国标麻将对局，PC（Windows）与 Android 双端同源实现：规则判定、结算、NPC 调度与存档逻辑两端共用，界面与音频通道分别按平台适配。
 
-- Version: **v2.6**
+- Version: **v2.7**
 - PC: Windows 10 / 11（.NET Framework 4.x，WinForms）
 - Android: net8.0-android34.0（Android 9 及以上）
 - Stack: C#
@@ -29,9 +29,11 @@
 | `GameFlow.cs` | 摸打、吃碰杠胡流程、结算、里程碑庆祝 / 负债离场 / 打穿判定 |
 | `GameRules.cs` / `RulesInfo.cs` | 番型识别与国标番种规则说明 |
 | `Fans.cs` / `Tiles.cs` | 番分计算与牌张编码工具 |
-| `GameSave.cs` | 对局存档读写；独立持久化的历史高分榜 |
+| `GameSave.cs` | 对局存档读写；独立持久化的历史高分榜；更新忽略版本偏好 |
+| `AppVersion.cs` / `UpdateCore.cs` | 版本号与远程更新清单解析、拉取、忽略版本判定（PC/安卓共用） |
 | `Sound.cs` | PC 端语音与背景音乐通道（MCI） |
-| `Ui.cs` / `UiPaint.cs` | PC 端界面布局与牌桌、结算、通关页绘制 |
+| `UpdateChecker.cs` | PC 端启动后台版本检查与更新提示框（PC 独有） |
+| `Ui.cs` / `UiPaint.cs` | PC 端界面布局、牌桌/结算/通关页绘制与全键盘焦点导航 |
 
 ## Android Modules
 
@@ -48,6 +50,7 @@
 - 里程碑庆祝（每满 100 分一档）、负债离场、全部 NPC 淘汰后的打穿通关
 - 牌名 / 动作短语音，庆祝、离场、通关三套背景音乐
 - 本机历史高分榜，取前六名，与当前昵称无关，新开游戏不清空
+- 启动自动检查版本更新，可忽略指定版本；PC 端支持方向键 + 回车全键盘操作
 
 ## License
 

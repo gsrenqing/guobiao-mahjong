@@ -37,12 +37,18 @@ namespace GuoBiaoMahjong
         public int flyTile = -1, flySeat = -1;
         public DateTime flyStart;
         public bool flying;
+
+        // v2.7：全键盘焦点导航（方向键 + 回车；与安卓一致，不影响鼠标直接操作）
+        int menuFocus = 0;      // 菜单序号 0新开 1继续 2设置 3关于 4退出
+        int handFocus = -1;      // 手牌焦点序号
+        int offerFocus = -1;     // 叫牌按钮焦点序号
+        int clearFocus = 0;     // 通关页 0重开一局 1返回主菜单
         int prevFocusTile = -1, prevFocusSeat = -1;
         int[] prevDisc = new int[4];
 
         public MainForm()
         {
-            Text = "三亚国标麻将 v2.6";   // v2.6 正式版标识
+            Text = "三亚国标麻将 v2.7";   // v2.7 正式版标识
             try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             BackColor = Color.FromArgb(18, 58, 40);
             DoubleBuffered = true;
@@ -65,17 +71,18 @@ namespace GuoBiaoMahjong
                 WindowState = FormWindowState.Maximized;
             }
             Sound.Init();
+            KeyPreview = true;   // v2.7：主窗口先截获方向键/回车，走自绘焦点导航
 
             bNew = MenuButton("新开游戏", 0);
             bContinue = MenuButton("继续游戏", 1);
             bSound = MenuButton("游戏设置", 2);
             bAbout = MenuButton("关于", 3);
             bExit = MenuButton("退出", 4);
-            bNew.Click += delegate { StartGame(false); };
-            bContinue.Click += delegate { StartGame(true); };
-            bSound.Click += delegate { ShowSoundOptions(); };
-            bAbout.Click += delegate { ShowAbout(); };
-            bExit.Click += delegate { Application.Exit(); };
+            bNew.Click += delegate { menuFocus = 0; StartGame(false); };
+            bContinue.Click += delegate { menuFocus = 1; StartGame(true); };
+            bSound.Click += delegate { menuFocus = 2; ShowSoundOptions(); };
+            bAbout.Click += delegate { menuFocus = 3; ShowAbout(); };
+            bExit.Click += delegate { menuFocus = 4; Application.Exit(); };
 
             // v2.1：通关面板两个选项按钮（绘制层见 UiPaint.DrawClearLayer）
             bAgain = MenuButton("重开一局", -1);
@@ -98,6 +105,7 @@ namespace GuoBiaoMahjong
             rBody = new Label(); rBody.Font = new Font("Microsoft YaHei UI", 11); rBody.AutoSize = false;
             rBody.Size = new Size(420, 180); rBody.Location = new Point(20, 66);
             bNext = new Button(); bNext.Text = "下一局"; bNext.Size = new Size(140, 40);
+            bNext.TabStop = false;
             bNext.Location = new Point(160, 250); bNext.Font = new Font("Microsoft YaHei UI", 12, FontStyle.Bold);
             bNext.Click += delegate { Sound.StopVoice(); resultPanel.Visible = false; if (game != null) game.NextHand(); };
             resultPanel.Controls.Add(rTitle); resultPanel.Controls.Add(rBody); resultPanel.Controls.Add(bNext);
@@ -111,6 +119,14 @@ namespace GuoBiaoMahjong
             uiTimer.Tick += UiTick;
             uiTimer.Start();
             LayoutControls();
+            ResetMenuFocus();   // v2.7：首屏焦点按有无存档落「继续/新开」
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            // v2.7：启动后台检查一次更新，发现新版弹「软件更新」框
+            UpdateChecker.StartAsync(this);
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -126,6 +142,7 @@ namespace GuoBiaoMahjong
             b.BackColor = Color.FromArgb(240, 236, 220);
             b.FlatStyle = FlatStyle.Flat;
             b.Tag = row;
+            b.TabStop = false;   // v2.7：焦点自绘管理，关闭原生 Tab 停靠
             Controls.Add(b);
             return b;
         }
@@ -137,6 +154,7 @@ namespace GuoBiaoMahjong
             b.Font = new Font("Microsoft YaHei UI", 10);
             b.BackColor = Color.FromArgb(238, 232, 214);
             b.FlatStyle = FlatStyle.Flat;
+            b.TabStop = false;
             Controls.Add(b);
             return b;
         }
@@ -215,6 +233,7 @@ namespace GuoBiaoMahjong
             WireGame();
             inMenu = false;
             resultPanel.Visible = false;
+            handFocus = -1; offerFocus = -1; clearFocus = 0;   // v2.7：进入对局重置键盘焦点
             prevFocusTile = -1; prevFocusSeat = -1; flying = false; flyTile = -1;
             for (int i = 0; i < 4; i++) prevDisc[i] = game.P[i].Discards.Count;
             lastAction = DateTime.Now; lastNag = DateTime.Now;
@@ -314,12 +333,14 @@ namespace GuoBiaoMahjong
             resultPanel.Visible = false;
             inMenu = true;
             LayoutControls();
+            ResetMenuFocus();   // v2.7：回菜单按有无存档落「继续/新开」
             Invalidate();
         }
 
         void ShowOffers(List<Claim> offers)
         {
             HideOffers();
+            offerFocus = 0; handFocus = -1;   // v2.7：叫牌出现时焦点落第一个选项
             int max = Math.Min(offers.Count, 6);
             for (int i = 0; i < max; i++)
             {
@@ -329,9 +350,12 @@ namespace GuoBiaoMahjong
                 b.Font = new Font("楷体", 13, FontStyle.Bold);
                 b.BackColor = Color.FromArgb(250, 226, 150);
                 b.FlatStyle = FlatStyle.Flat;
+                b.TabStop = false;
                 b.Tag = c;
+                int idx = offerBtns.Count;
                 b.Click += delegate(object s, EventArgs e)
                 {
+                    offerFocus = offerBtns.IndexOf((Button)s);
                     Claim cc = (Claim)((Button)s).Tag;
                     Sound.Sfx("click");
                     lastAction = DateTime.Now;
@@ -344,13 +368,16 @@ namespace GuoBiaoMahjong
             pass.Font = new Font("楷体", 13, FontStyle.Bold);
             pass.BackColor = Color.FromArgb(226, 226, 220);
             pass.FlatStyle = FlatStyle.Flat;
+            pass.TabStop = false;
             pass.Click += delegate
             {
+                offerFocus = offerBtns.Count - 1;
                 Sound.Sfx("click");
                 lastAction = DateTime.Now;
                 if (game != null) game.PassClaim();
             };
             Controls.Add(pass); offerBtns.Add(pass);
+            ApplyOfferFocus();
             LayoutControls();
         }
 
@@ -358,6 +385,7 @@ namespace GuoBiaoMahjong
         {
             foreach (Button b in offerBtns) Controls.Remove(b);
             offerBtns.Clear();
+            offerFocus = -1;   // v2.7：叫牌关闭后清空焦点
         }
 
         void ShowResult(HandResult r)
@@ -434,6 +462,7 @@ namespace GuoBiaoMahjong
             resultPanel.Visible = false;
             bannerList.Clear();
             bAgain.Visible = true; bClearMenu.Visible = true;   // 两选项按钮直接出现在打穿提示页
+            clearFocus = 0; ApplyClearFocus();   // v2.7：通关页焦点默认「重开一局」
             LayoutControls();
             Invalidate();
         }
@@ -463,6 +492,7 @@ namespace GuoBiaoMahjong
             WireGame();
             inMenu = false;
             resultPanel.Visible = false;
+            handFocus = -1; offerFocus = -1; clearFocus = 0;   // v2.7：进入对局重置键盘焦点
             prevFocusTile = -1; prevFocusSeat = -1; flying = false; flyTile = -1;
             for (int i = 0; i < 4; i++) prevDisc[i] = game.P[i].Discards.Count;
             lastAction = DateTime.Now; lastNag = DateTime.Now;
@@ -510,7 +540,7 @@ namespace GuoBiaoMahjong
             Label d0a = new Label(); d0a.Text = "本游戏全部语音经由豆包生成";
             d0a.Font = fMain; d0a.BackColor = Color.Transparent;
             d0a.TextAlign = ContentAlignment.MiddleCenter; d0a.Size = new Size(510, 28); d0a.Location = new Point(22, 150);
-            Label d0b = new Label(); d0b.Text = "版本v2.6";
+            Label d0b = new Label(); d0b.Text = "版本v2.7";
             d0b.Font = fMain; d0b.BackColor = Color.Transparent;
             d0b.TextAlign = ContentAlignment.MiddleCenter; d0b.Size = new Size(510, 28); d0b.Location = new Point(22, 180);
             // 日期、地点、献礼两行独立居中（不受文本框滚动影响）
@@ -715,6 +745,7 @@ namespace GuoBiaoMahjong
             {
                 if (handRects[i].Contains(e.Location))
                 {
+                    handFocus = i;   // v2.7：鼠标点牌同步键盘焦点
                     Sound.StopVoice();   // v2.2：出牌立即打断催促语音
                     Sound.Sfx("click");
                     lastAction = DateTime.Now;
@@ -722,6 +753,149 @@ namespace GuoBiaoMahjong
                     return;
                 }
             }
+        }
+
+        // ================= v2.7 全键盘焦点导航（方向键 + 回车；不影响鼠标） =================
+
+        Button[] MenuButtons() { return new Button[] { bNew, bContinue, bSound, bAbout, bExit }; }
+
+        void ResetMenuFocus()
+        {
+            // 有存档默认「继续游戏」，否则「新开游戏」；继续置灰时退回新开
+            bool canContinue = bContinue.Enabled && Game.HasSave();
+            menuFocus = canContinue ? 1 : 0;
+            ApplyMenuFocus();
+        }
+
+        void ApplyMenuFocus()
+        {
+            Button[] bs = MenuButtons();
+            Color normal = Color.FromArgb(240, 236, 220);
+            Color hot = Color.FromArgb(255, 240, 178);
+            for (int i = 0; i < bs.Length; i++)
+                bs[i].BackColor = (i == menuFocus) ? hot : normal;
+        }
+
+        void ActivateMenu(int i)
+        {
+            switch (i)
+            {
+                case 0: StartGame(false); break;
+                case 1: StartGame(true); break;
+                case 2: ShowSoundOptions(); break;
+                case 3: ShowAbout(); break;
+                case 4: Application.Exit(); break;
+            }
+        }
+
+        void ApplyOfferFocus()
+        {
+            Color normalClaim = Color.FromArgb(250, 226, 150);
+            Color normalPass = Color.FromArgb(226, 226, 220);
+            Color hot = Color.FromArgb(255, 240, 178);
+            for (int i = 0; i < offerBtns.Count; i++)
+            {
+                bool isPass = i == offerBtns.Count - 1;
+                offerBtns[i].BackColor = (i == offerFocus) ? hot : (isPass ? normalPass : normalClaim);
+            }
+        }
+
+        void ApplyClearFocus()
+        {
+            Color normal = Color.FromArgb(240, 236, 220);
+            Color hot = Color.FromArgb(255, 240, 178);
+            bAgain.BackColor = (clearFocus == 0) ? hot : normal;
+            bClearMenu.BackColor = (clearFocus == 1) ? hot : normal;
+        }
+
+        int DefaultHandFocus()
+        {
+            int n = game.P[0].Hand.Count;
+            if (n <= 0) return -1;
+            // 刚摸到的牌优先（与安卓一致）
+            if (game.DrawnSeat == 0 && game.DrawnTile >= 0)
+                for (int i = n - 1; i >= 0; i--) if (game.P[0].Hand[i] == game.DrawnTile) return i;
+            return n - 1;   // 否则落最右手牌
+        }
+
+        void DiscardFocusedHand()
+        {
+            int n = game.P[0].Hand.Count;
+            if (handFocus < 0 || handFocus >= n) handFocus = DefaultHandFocus();
+            if (handFocus < 0) return;
+            Sound.StopVoice();
+            Sound.Sfx("click");
+            lastAction = DateTime.Now;
+            game.DoDiscard(0, game.P[0].Hand[handFocus]);
+        }
+
+        // v2.7：统一按键路由（方向键移动自绘焦点，回车/空格触发当前项）
+        void RouteKey(Keys k)
+        {
+            bool dir = k == Keys.Up || k == Keys.Down || k == Keys.Left || k == Keys.Right;
+            bool enter = k == Keys.Enter || k == Keys.Space;
+            int d = (k == Keys.Down || k == Keys.Right) ? 1 : -1;
+
+            if (inMenu)
+            {
+                Button[] bs = MenuButtons();
+                int n = bs.Length;
+                if (dir) { menuFocus = ((menuFocus + d) % n + n) % n; ApplyMenuFocus(); }
+                if (enter) ActivateMenu(menuFocus);
+                return;
+            }
+
+            if (clearStage >= 0)
+            {
+                if (dir) clearFocus = ((clearFocus + d) % 2 + 2) % 2;
+                ApplyClearFocus();
+                if (enter) { if (clearFocus == 0) bAgain.PerformClick(); else bClearMenu.PerformClick(); }
+                return;
+            }
+
+            if (game == null) return;
+
+            if (offerBtns.Count > 0)
+            {
+                int n = offerBtns.Count;
+                if (offerFocus < 0) offerFocus = 0;
+                if (dir) offerFocus = ((offerFocus + d) % n + n) % n;
+                ApplyOfferFocus();
+                if (enter) offerBtns[offerFocus].PerformClick();
+                return;
+            }
+
+            if (resultPanel.Visible)
+            {
+                if (enter) bNext.PerformClick();
+                return;
+            }
+
+            if (game.WaitDiscard && game.Turn == 0)
+            {
+                int n = game.P[0].Hand.Count;
+                if (handFocus < 0) handFocus = DefaultHandFocus();
+                if (dir && n > 0) handFocus = ((handFocus + d) % n + n) % n;
+                if (enter) DiscardFocusedHand();
+                Invalidate();
+            }
+        }
+
+        // v2.7：框架层拦截方向键/回车（子按钮的原生对话导航会绕过 OnKeyDown，故在此兜底）
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (msg.Msg == 0x100)   // WM_KEYDOWN
+            {
+                RouteKey(keyData & Keys.KeyCode);
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            RouteKey(keyData & Keys.KeyCode);
+            return true;
         }
 
         // ===== v2.5 窗口位置/大小/最大化状态记忆（exe 目录下「窗口位置.cfg」） =====

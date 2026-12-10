@@ -1,0 +1,7 @@
+{
+  "versionCode": 270,
+  "version": "2.7.0",
+  "note": "v2.7：杠/胡支持「过」；启动自动检查更新（可忽略此版本）；修复安卓 TV 自动焦点；PC 端补全方向键+回车全键盘操作。",
+  "pcUrl": "https://gitee.com/oldnewbie/guobiao-mahjong/releases",
+  "androidUrl": "https://gitee.com/oldnewbie/guobiao-mahjong/releases"
+}

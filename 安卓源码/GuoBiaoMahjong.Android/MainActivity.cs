@@ -13,7 +13,7 @@ using System.Threading;
 namespace GuoBiaoMahjong.Android
 {
     /// <summary>v2.5 安卓主活动：强制横屏、SurfaceView 全屏自绘。</summary>
-    [Activity(Label = "三亚国标麻将 v2.6", MainLauncher = true, Exported = true,
+    [Activity(Label = "三亚国标麻将 v2.7", MainLauncher = true, Exported = true,
         ScreenOrientation = ScreenOrientation.Landscape,
         Theme = "@android:style/Theme.NoTitleBar.Fullscreen",
         ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.KeyboardHidden)]
@@ -38,6 +38,7 @@ namespace GuoBiaoMahjong.Android
             SetContentView(view);
 
             hasSave = Game.HasSave();
+            view.DefaultMenuFocus();
             if (hasSave) { game = Game.Load(); resumePending = game != null; }
             if (game == null)
             {
@@ -49,6 +50,17 @@ namespace GuoBiaoMahjong.Android
             view.game = game;
             game.NpcDelay = 480;
             BindGame(game);
+
+            // v2.7：启动后台检查一次更新，发现新版弹「软件更新」浮层
+            System.Threading.Thread th = new System.Threading.Thread(new System.Threading.ThreadStart(delegate
+            {
+                string u;
+                UpdateManifest m = UpdateCore.CheckRemote(out u);
+                if (m == null) return;
+                RunOnUiThread(delegate { view.ShowUpdate(m, u); });
+            }));
+            th.IsBackground = true;
+            th.Start();
         }
 
         static int TextWidth(string s)
@@ -163,6 +175,13 @@ namespace GuoBiaoMahjong.Android
 
         int tvFocus = -1, tvClaim = -1;
         int tvMenu = 0, tvSet = 0;
+        // v2.7：更新提示浮层状态
+        bool updShown;
+        UpdateManifest updManifest;
+        string updUrl;
+        bool updIgnore;
+        int updFocus;
+        RectF updOkRect, updSkipRect, updIgnoreRect;
         List<Btn> btns = new List<Btn>();
         List<Btn> setBtns = new List<Btn>();
         List<RectF> handRects = new List<RectF>();
@@ -333,8 +352,79 @@ namespace GuoBiaoMahjong.Android
             inMenu = true;
             inSettings = false;
             inAbout = false;
-            tvFocus = -1; tvClaim = -1; tvMenu = 0;
+            tvFocus = -1; tvClaim = -1;
+            DefaultMenuFocus();
             Wake();
+        }
+
+        // v2.7：菜单自动焦点——首次启动（无存档）落「新开游戏」；之后有存档落「继续游戏」
+        public void DefaultMenuFocus()
+        {
+            tvMenu = act.hasSave ? 1 : 0;
+        }
+
+        // ===== v2.7：更新提示浮层 =====
+        public void ShowUpdate(UpdateManifest m, string url)
+        {
+            updShown = true;
+            updManifest = m;
+            updUrl = url;
+            updIgnore = false;
+            updFocus = 0;
+            Wake();
+        }
+
+        void OpenUpdateUrl()
+        {
+            try
+            {
+                var i = new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(updUrl));
+                i.SetFlags(ActivityFlags.NewTask);
+                act.StartActivity(i);
+            }
+            catch { }
+        }
+
+        void CloseUpdate(bool accept)
+        {
+            if (updIgnore && updManifest != null) Game.SaveIgnoredVersion(updManifest.Code);
+            if (accept) OpenUpdateUrl();
+            updShown = false;
+            Wake();
+        }
+
+        void DrawUpdateDialog(Canvas c, int W, int H)
+        {
+            float s = UiScale(W, H);
+            c.DrawColor(Color.Argb(170, 0, 0, 0));
+            float pw = Math.Min(W * 0.62f, 560 * s), ph = Math.Min(H * 0.62f, 360 * s);
+            float px = (W - pw) / 2f, py = (H - ph) / 2f;
+            var panel = new RectF(px, py, px + pw, py + ph);
+            using (var p = new Paint(PaintFlags.AntiAlias) { Color = Color.Rgb(246, 242, 226) }) c.DrawRect(panel, p);
+            using (var b = StrokePaint(Color.Rgb(120, 96, 60), 2 * s)) c.DrawRect(panel, b);
+
+            using (var f = FontPaint(Math.Max(18, 24 * s), true, Color.Rgb(40, 40, 40)))
+                Center(c, "发现新版本 " + (updManifest == null ? "" : updManifest.Version), f, W / 2f, py + 34 * s);
+
+            string note = updManifest == null || string.IsNullOrEmpty(updManifest.Note) ? "有新版本可供更新。" : updManifest.Note;
+            using (var f = FontPaint(Math.Max(13, 15 * s), false, Color.Rgb(60, 60, 60)))
+                Center(c, note, f, W / 2f, py + 84 * s);
+
+            float bw = 130 * s, bh = 40 * s, gap = 24 * s;
+            float bx = W / 2f - bw - gap / 2f, by = py + ph - 104 * s;
+            updOkRect = new RectF(bx, by, bx + bw, by + bh);
+            updSkipRect = new RectF(bx + bw + gap, by, bx + bw + gap + bw, by + bh);
+            DrawButton(c, updOkRect, "确定", updFocus == 0, Color.Rgb(250, 226, 150));
+            DrawFocusFrame(c, updOkRect, updFocus == 0);
+            DrawButton(c, updSkipRect, "跳过", updFocus == 1, Color.Rgb(226, 226, 220));
+            DrawFocusFrame(c, updSkipRect, updFocus == 1);
+
+            float ix = W / 2f - 90 * s, iy = py + ph - 48 * s;
+            updIgnoreRect = new RectF(ix, iy, ix + 180 * s, iy + 30 * s);
+            string mark = updIgnore ? "☑" : "☐";
+            using (var f = FontPaint(Math.Max(13, 15 * s), false, Color.Rgb(40, 40, 40)))
+                Center(c, mark + " 忽略此版本", f, W / 2f, iy + 18 * s);
+            DrawFocusFrame(c, updIgnoreRect, updFocus == 2);
         }
 
         void StartNextHand()
@@ -495,10 +585,11 @@ namespace GuoBiaoMahjong.Android
                 int W = Width, H = Height;
                 viewW = W; viewH = H;
                 if (game == null) { c.DrawColor(FELT_BG); return; }
-                if (inMenu) { PaintMenu(c, W, H); return; }
-                if (inSettings) { PaintSettings(c, W, H); return; }
-                if (inAbout) { PaintAbout(c, W, H); return; }
-                PaintTable(c, W, H);
+                if (inMenu) PaintMenu(c, W, H);
+                else if (inSettings) PaintSettings(c, W, H);
+                else if (inAbout) PaintAbout(c, W, H);
+                else PaintTable(c, W, H);
+                if (updShown) DrawUpdateDialog(c, W, H);
             }
             catch (Exception) { }
             finally { try { Holder.UnlockCanvasAndPost(c); } catch { } }
@@ -516,7 +607,7 @@ namespace GuoBiaoMahjong.Android
             using (var title = FontPaint(Math.Max(28, H * 0.086f), true, GOLD))
                 Center(c, "三亚国标麻将", title, W / 2f, H * 0.16f);
             using (var sub = FontPaint(Math.Max(12, H * 0.024f), false, Color.Rgb(200, 224, 206)))
-                Center(c, "v2.6", sub, W / 2f, H * 0.252f);
+                Center(c, "v2.7", sub, W / 2f, H * 0.252f);
 
             menuRects.Clear();
             string[] items = { "新开游戏", "继续游戏", "游戏设置", "关于", "退出" };
@@ -601,7 +692,7 @@ namespace GuoBiaoMahjong.Android
                     y += f.TextSize * 1.35f;
                 }
                 Center(c, "本游戏全部语音经由豆包生成", f, W / 2f, H * 0.42f);
-                Center(c, "版本v2.6", f, W / 2f, H * 0.50f);
+                Center(c, "版本v2.7", f, W / 2f, H * 0.50f);
                 Center(c, "2026年12月·海南·三亚", f, W / 2f, H * 0.58f);
                 Center(c, "以此游戏献给我的娘亲——金达莱", f, W / 2f, H * 0.66f);
             }
@@ -810,6 +901,10 @@ namespace GuoBiaoMahjong.Android
                 for (int i = p.Hand.Count - 1; i >= 0; i--) if (p.Hand[i] == game.LastResult.WinTile) { drawnIdx = i; break; }
 
             bool canDiscard = !dealing && game.CurPhase == Phase.WaitDiscard && game.Turn == 0 && game.WaitDiscard;
+            bool hasOffer = game.Offers != null && game.Offers.Exists(delegate (Claim o) { return o.Seat == 0; });
+            // v2.7：出牌环节自动焦点——摸牌后落在刚摸到的牌；吃/碰之后落在最右手牌；有叫牌提示时不抢焦点
+            if (canDiscard && !hasOffer && tvFocus < 0)
+                tvFocus = drawnIdx >= 0 ? drawnIdx : p.Hand.Count - 1;
             for (int i = 0; i < shown && i < p.Hand.Count; i++)
             {
                 bool big = i == drawnIdx;
@@ -932,6 +1027,11 @@ namespace GuoBiaoMahjong.Android
             List<Claim> mine = game.Offers.FindAll(delegate (Claim o) { return o.Seat == 0; });
             if (mine.Count == 0) return;
 
+            // v2.7：叫牌（响应弃牌）与自己回合（自摸胡/暗杠/补杠）都提供「过」选项
+            bool withPass = claimTurn || selfTurn;
+            // v2.7：自动焦点落在第一个选项上（此前须先按键才出现焦点框）
+            if (tvClaim < 0) { tvClaim = 0; tvFocus = -1; }
+
             float s = UiScale(W, H);
             float baseBw = 104 * s, bh = 36 * s, gap = 8 * s;
             float by = (int)(H * 0.10 + (H * 0.68) / 2 + 96 * s);
@@ -945,7 +1045,7 @@ namespace GuoBiaoMahjong.Android
                     caps.Add(cap);
                     widths.Add(Math.Max(baseBw, Math.Min(W * 0.18f, mf.MeasureText(cap) + 18 * s)));
                 }
-                if (claimTurn) widths.Add(baseBw);   // 「过」按钮仅在响应他人弃牌时出现
+                if (withPass) widths.Add(baseBw);
                 float total = 0;
                 foreach (float w in widths) total += w;
                 total += gap * widths.Count;
@@ -958,7 +1058,7 @@ namespace GuoBiaoMahjong.Android
                     btns.Add(new Btn { Text = caps[k], Rect = r, OfferIdx = k });
                     x += widths[k] + gap;
                 }
-                if (claimTurn)
+                if (withPass)
                 {
                     var pr = new RectF(x, by, x + baseBw, by + bh);
                     DrawButton(c, pr, "过", mine.Count == tvClaim, Color.Rgb(226, 226, 220));
@@ -1259,6 +1359,21 @@ namespace GuoBiaoMahjong.Android
             int dir = (k == Keycode.DpadDown || k == Keycode.DpadRight) ? 1 : -1;
             NoteAction();
             DroidVoice.StopNag();
+
+            // v2.7：更新浮层优先接收按键
+            if (updShown)
+            {
+                if (k == Keycode.Back) { CloseUpdate(false); return true; }
+                if (dpad) { updFocus = (updFocus + dir + 3) % 3; Wake(); return true; }
+                if (ok)
+                {
+                    if (updFocus == 0) CloseUpdate(true);
+                    else if (updFocus == 1) CloseUpdate(false);
+                    else updIgnore = !updIgnore;
+                    Wake(); return true;
+                }
+                return true;
+            }
 
             if (inSettings || inAbout)
             {
